@@ -20,6 +20,58 @@ c++ lib/HMAC.opp lib/HMACTool.opp  -o bin/HMACTool
 
 Currently, the required data input format is limited to either a text file or CSV with one coordinate per line. Some examples are shown in the `tests` directory.
 
+#### Running HMACTool for original algorithm result
+
+```
+ubuntu@hostname:~/HPARHMAC$ bin/HMACTool tests/image.txt -s 0.3,0.6
+
+5 modes on level 1 (sigma = 0.3):
+112.63 109.55 109.256 (1423)
+113.084 136.002 148.99 (1)
+152.31 185.841 200.345 (484)
+195.643 106.72 55.0408 (2031)
+217.747 235.802 240.644 (157)
+
+
+2 modes on level 2 (sigma = 0.6):
+102.846 101.343 104.688 (1424)
+195.913 112.932 66.0024 (2672)
+
+total run time = 102.826 seconds
+```
+
+In this example, we use bandwidths or 0.3 and 0.6. By default, the data is shuffled and normalized prior to computation. Although the shuffling doesn't affect the result here (and takes trivial time compared to clustering), normalization is useful when multiple dimensions have different magnitudes. In the case of RGB image data where each channel is represented from 0 to 255, normalization may not be desired. Normalization may be disabled by adding the option `--normalize=no`.
+
+#### Running HMACTool with recursive partitioning
+
+```
+ubuntu@hostname:~/HPARHMAC$ bin/HMACTool tests/image.txt -s 0.3,0.6 -r 256
+
+4 modes on level 1 (sigma = 0.3):
+112.644 109.558 109.259 (1440)
+152.294 185.825 200.331 (461)
+195.633 106.707 55.026 (2032)
+217.804 235.856 240.688 (163)
+
+
+2 modes on level 2 (sigma = 0.6):
+102.846 101.343 104.688 (1440)
+195.913 112.932 66.0023 (2656)
+
+total run time = 4.2504 seconds
+```
+
+Notice how the runtime improves from 103 seconds to almost 4 seconds. Also notice that the results are similar but not exact. Generally, the misclustered coordinates are points that fall between two clusters and have weak cluster membership as a result. These points are *less wrong* than points that fall close to modes and have strong membership to one cluster as a result, which generally conform to their original result with sufficient sampling. For spatially related data ordering such as pixels in an image, shuffling will help to improve sampling and provide a more accurate result. As mentioned in the previous section, shuffling is enabled by default and is typically a fast operation.
+
+#### Running for multicore or distributed systems
+
+To run **HMACTool** in parallel, make sure to build with MPI enabled, and prefix the run command with the call to `mpirun`:
+```
+mpirun -n 4 bin/HMACTool tests/image.txt -s 0.3,0.6 -r 256
+```
+
+Running **HMACTool** with MPI does not affect the result. However, currently every process receives a copy of the data set, which may cause memory challenges if the data set is large. Each process receives a set of coordinates to cluster up to and including the top level merge. Recursive partitioning is independent of MPI partitioning.
+
 #### Output data format
 
 Output files are named based on their level in the hierarchy, starting with **level-1.txt**. The output files generated consist of a one-line header, followed by the modes (one per line), followed by the cluster membership indices (one per line). The header is of the following format:
